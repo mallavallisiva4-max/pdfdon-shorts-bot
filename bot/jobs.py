@@ -211,25 +211,11 @@ def _duration(path):
 
 def make(job):
     from playwright.sync_api import sync_playwright
+    import time
     OUT.mkdir(exist_ok=True)
-    fields = {"org": job["org"], "posts": job["posts"], "post": job["post"], "qual": job["qual"],
+    days = (dt.date.fromisoformat(job["last_date"][:10]) - _today()).days
+    fields = {"org": job["org"], "posts": job["posts"], "post": job["post"], "qual": job["qual"], "days": days,
               "date": _date_te(job["last_date"]), "site": _host(job["official_url"]), "age": job.get("age", "")}
-    channel = os.environ.get("STORY_CHROME")
-    with sync_playwright() as p:
-        b = p.chromium.launch(channel=channel or None, headless=True)
-        page = b.new_page(viewport={"width": 1080, "height": 1350})
-        page.goto((CARDS / "jobcard.html").as_uri())
-        page.evaluate("j => window.fill(j)", fields)
-        page.wait_for_timeout(600)
-        card = OUT / "job.jpg"
-        page.screenshot(path=str(card), type="jpeg", quality=92)
-        page = b.new_page(viewport={"width": 1080, "height": 1920})
-        page.goto((CARDS / "jobshort.html").as_uri())
-        page.evaluate("c => window.fill(c)", {"card": card.as_uri(), "when": _today().strftime("%d-%m-%Y")})
-        page.wait_for_timeout(800)
-        frame = OUT / "frame.png"
-        page.screenshot(path=str(frame))
-        b.close()
 
     say = (f"{job['org']}. {job['post']}. మొత్తం {job['posts']} పోస్టులు. అర్హత: {job['qual']}. "
            f"దరఖాస్తుకు చివరి తేదీ {_date_te(job['last_date'])}. పూర్తి వివరాలు అధికారిక వెబ్‌సైట్‌లో చూసి, అక్కడే దరఖాస్తు చేయండి. "
@@ -237,16 +223,55 @@ def make(job):
     voice = OUT / "voice.mp3"
     asyncio.run(_voice(say, voice))
     total = round(_duration(voice) + 2.5, 2)
+
+    channel = os.environ.get("STORY_CHROME")
+    card, frame, clip, skip = OUT / "job.jpg", OUT / "frame.png", None, 0.0
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel=channel or None, headless=True)
+        page = b.new_page(viewport={"width": 1080, "height": 1350})
+        page.goto((CARDS / "jobcard.html").as_uri())
+        page.evaluate("j => window.fill(j)", fields)
+        page.wait_for_timeout(600)
+        page.screenshot(path=str(card), type="jpeg", quality=92)
+        # The Short: record the animated page (the animation starts when fill() runs)
+        try:
+            rec = OUT / "rec"
+            ctx = b.new_context(viewport={"width": 1080, "height": 1920}, record_video_dir=str(rec),
+                                record_video_size={"width": 1080, "height": 1920})
+            t0 = time.monotonic()
+            page = ctx.new_page()
+            page.goto((CARDS / "jobshort.html").as_uri())
+            page.wait_for_timeout(300)
+            skip = time.monotonic() - t0
+            page.evaluate("j => window.fill(j)", fields)
+            page.wait_for_timeout(int(total * 1000) + 500)
+            page.screenshot(path=str(frame))
+            ctx.close()
+            clip = page.video.path()
+        except Exception as e:  # recording failed: fall back to a still frame of the finished page
+            print(f"  animation recording failed ({type(e).__name__}: {str(e)[:200]}) - using a still frame")
+            page = b.new_page(viewport={"width": 1080, "height": 1920})
+            page.goto((CARDS / "jobshort.html").as_uri())
+            page.evaluate("j => window.fill(j)", fields)
+            page.wait_for_timeout(5000)
+            page.screenshot(path=str(frame))
+        b.close()
+
     video = OUT / "job.mp4"
     bed = SFX / "newsbed.mp3"
-    # inputs: 0 = still frame, 1 = voice, 2 = music (if present)
-    vid = "[0:v]scale=1080:1920,zoompan=z='min(zoom+0.0004,1.06)':d=1:s=1080x1920:fps=30[vid]"
+    # inputs: 0 = recorded animation (or still frame), 1 = voice, 2 = music (if present)
+    if clip:
+        src = ["-ss", f"{skip:.2f}", "-i", str(clip)]
+        vid = "[0:v]fps=30,scale=1080:1920,format=yuv420p,tpad=stop_mode=clone:stop_duration=3[vid]"
+    else:
+        src = ["-loop", "1", "-i", str(frame)]
+        vid = "[0:v]scale=1080:1920,zoompan=z='min(zoom+0.0004,1.06)':d=1:s=1080x1920:fps=30[vid]"
     if bed.exists():
-        inputs = ["-loop", "1", "-i", str(frame), "-i", str(voice), "-stream_loop", "-1", "-i", str(bed)]
+        inputs = [*src, "-i", str(voice), "-stream_loop", "-1", "-i", str(bed)]
         aud = (f"[1:a]adelay=600|600,apad[v];[2:a]volume=0.12,afade=t=out:st={total - 1.5:.2f}:d=1.5[m];"
                "[v][m]amix=inputs=2:normalize=0:duration=first[a]")
     else:
-        inputs = ["-loop", "1", "-i", str(frame), "-i", str(voice)]
+        inputs = [*src, "-i", str(voice)]
         aud = "[1:a]adelay=600|600,apad[a]"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", f"{vid};{aud}",
                     "-map", "[vid]", "-map", "[a]", "-t", str(total), "-c:v", "libx264", "-pix_fmt", "yuv420p",
