@@ -59,6 +59,8 @@ def upload(video, thumbnail, script, privacy="private", localizations=None, subt
             "selfDeclaredMadeForKids": False,
         },
     }
+    if script.get("synthetic"):  # realistic AI-made video: YouTube asks creators to disclose it
+        body["status"]["containsSyntheticMedia"] = True
     if localizations:
         try:
             video_id = _insert(youtube, video, {**body, "localizations": localizations},
