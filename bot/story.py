@@ -247,6 +247,12 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--id", default="")
     args = ap.parse_args()
+    paused = ROOT / "state" / "stories_paused.json"
+    if paused.exists() and not args.dry_run:
+        # 2026-12-04: the user does not want the pdfdon-tool cartoon stories any more (real lion stories instead).
+        # Delete state/stories_paused.json to turn them back on.
+        print("Stories are paused (state/stories_paused.json) - nothing made")
+        return
     episodes = _episodes()
 
     if args.kind == "short":
