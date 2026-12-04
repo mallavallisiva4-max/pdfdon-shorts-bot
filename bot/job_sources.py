@@ -64,6 +64,36 @@ def tgpsc():
     return out
 
 
+SSC_API = ("https://ssc.gov.in/api/general-website/portal/notice-boards?page=1&limit=40&contentType=notice-boards"
+           "&key=createdAt&order=DESC&isAttachment=true&language=english"
+           "&attributes=id,headline,examId,contentType,redirectUrl,startDate,endDate,language,createdAt")
+# Notice-board items that are never a new recruitment (answer keys, admit cards, results, ...)
+SSC_SKIP = re.compile(r"answer key|admission certificate|admit card|city of exam|result|marks|re-exam|reschedul|"
+                      r"pet/pst|advisory|corrigendum|addendum|debarred|scribe|typing test|skill test|final vacanc|"
+                      r"tentative vacanc|document verification|\bdv\b|selection list|merit list|departmental", re.I)
+
+
+def ssc():
+    """Staff Selection Commission notice board (an Angular site; this is the JSON API its pages call)."""
+    import json
+    data = json.loads(fetch(SSC_API).decode("utf-8", "ignore")).get("data") or []
+    out = []
+    for r in data:
+        title = re.sub(r"\s+", " ", r.get("headline") or "").strip()
+        pdfs = [a for a in (r.get("attachments") or []) if str(a.get("fileName", "")).lower().endswith(".pdf")]
+        if not title or not pdfs or SSC_SKIP.search(title):
+            continue
+        created = dt.date.fromisoformat(r["createdAt"][:10])
+        if (dt.date.today() - created).days > 45:
+            continue
+        path = pdfs[0]["path"].replace("\\", "/")
+        out.append({"source": "SSC", "id": r["id"], "title": title,
+                    "url": "https://ssc.gov.in/api/attachment/" + urllib.parse.quote(path),
+                    "site": "https://ssc.gov.in", "org": "స్టాఫ్ సెలక్షన్ కమిషన్ (SSC)", "end_date": r.get("endDate") and
+                    dt.date.fromisoformat(r["endDate"][:10]).strftime("%d/%m/%Y") or ""})
+    return out
+
+
 def ap_inbox():
     """APPSC notifications sent by the user's laptop (AP sites block foreign servers). Text is included."""
     import json
@@ -105,7 +135,7 @@ def tgpsc_any():
     return _direct_or_inbox(tgpsc, "TGPSC")
 
 
-READERS = [appsc_any, tgpsc_any]
+READERS = [appsc_any, tgpsc_any, ssc]
 
 
 def candidates():
