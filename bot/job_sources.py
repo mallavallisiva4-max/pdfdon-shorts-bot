@@ -70,7 +70,7 @@ SSC_API = ("https://ssc.gov.in/api/general-website/portal/notice-boards?page=1&l
 # Notice-board items that are never a new recruitment (answer keys, admit cards, results, ...)
 SSC_SKIP = re.compile(r"answer key|admission certificate|admit card|city of exam|result|marks|re-exam|reschedul|"
                       r"pet/pst|advisory|corrigendum|addendum|debarred|scribe|typing test|skill test|final vacanc|"
-                      r"tentative vacanc|document verification|\bdv\b|selection list|merit list|departmental", re.I)
+                      r"tentative vacanc|scheduling|schedule of|exam date|document verification|\bdv\b|selection list|merit list|departmental", re.I)
 
 
 def ssc():
