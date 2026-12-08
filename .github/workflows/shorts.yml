@@ -1,8 +1,10 @@
 name: PDFDon Shorts
 
 on:
-  # The 10 AM schedule moved to "Lion Stories" (stories.yml) on 2026-11-17: the channel now posts animal stories.
-  # This old screen-recording bot can still be run by hand from the Actions tab.
+  # 2026-12-08: back on a daily schedule (YouTube Short + Instagram Reel). The pdfdon cartoon stories are paused,
+  # so the 10 AM slot is free again. Can also be run by hand from the Actions tab.
+  schedule:
+    - cron: "7 4 * * *"   # 9:37 AM IST - GitHub's delay lands it near 10 AM
   workflow_dispatch:
     inputs:
       kind:
