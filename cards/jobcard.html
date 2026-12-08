@@ -55,10 +55,12 @@
 <div class="foot">✅ ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి</div>
 <script>
   window.fill = (j) => {
+    if (!/^[0-9]+$/.test(String(j.posts || ''))) j.posts = 'పలు';
     for (const k of ['org', 'posts', 'post', 'qual', 'date', 'site', 'age']) document.getElementById(k).textContent = j[k] || '';
     const left = document.getElementById('left');
     if (j.days > 0) left.textContent = `ఇంకా ${j.days} రోజులు మాత్రమే`; else left.classList.add('hide');
     if (!j.age) { document.getElementById('agerow').classList.add('hide'); document.getElementById('daterow').classList.add('wide'); }
+    if (!/^[0-9]+$/.test(String(j.posts || ''))) j.posts = 'పలు';
     const n = String(j.posts).length; const num = document.getElementById('posts');
     num.style.fontSize = n > 4 ? '150px' : n > 3 ? '170px' : '190px';
     if ((j.post || '').length > 60) document.getElementById('post').style.fontSize = '34px';
