@@ -1,0 +1,50 @@
+name: Nightly Video
+
+# pdfdon.com tool video every night at 11:11 PM India time (YouTube + Instagram).
+# The laptop task "PDFDon Nightly Video" (~11:05 PM) pushes the next approved episode to custom/<name>/
+# and then writes state/nightly_tick.json; that push starts this run. bot/nightly.py waits until 23:11 IST.
+on:
+  push:
+    branches: [main]
+    paths: [state/nightly_tick.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # records state/nightly_done.json; temporary Release for Instagram
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Upload
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: "1"
+        run: python -m bot.nightly
+
+      - name: Record
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/nightly_done.json || true
+          git commit -m "Nightly uploaded" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
