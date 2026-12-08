@@ -141,10 +141,10 @@ def find_job(done):
             print("    not a recruitment notification / no answer"); continue
         posts = str(facts.get("posts", "")).replace(",", "").strip()
         last = str(facts.get("last_date", ""))[:10]
-        if not posts.isdigit() or int(posts) < 1:
-            print("    vacancies not stated - skipped"); continue
-        if not re.search(rf"(?<!\d){posts}(?!\d)", text.replace(",", "")):
-            print(f"    {posts} not found in the PDF - skipped"); continue
+        if not posts.isdigit() or int(posts) < 1 or not re.search(rf"(?<!\d){posts}(?!\d)", text.replace(",", "")):
+            # the total is not written in the PDF (only a subject-wise table): post without a number, never a guessed one
+            print(f"    total vacancies ({posts or '-'}) not written in the PDF - posting without a number")
+            posts = ""
         try:
             if dt.date.fromisoformat(last) <= today + dt.timedelta(days=1):
                 print(f"    last date {last} passed or too close"); continue
@@ -217,7 +217,8 @@ def make(job):
     fields = {"org": job["org"], "posts": job["posts"], "post": job["post"], "qual": job["qual"], "days": days,
               "date": _date_te(job["last_date"]), "site": _host(job["official_url"]), "age": job.get("age", "")}
 
-    say = (f"{job['org']}. {job['post']}. మొత్తం {job['posts']} పోస్టులు. అర్హత: {job['qual']}. "
+    count = f"మొత్తం {job['posts']} పోస్టులు" if job['posts'] else "పలు పోస్టులు"
+    say = (f"{job['org']}. {job['post']}. {count}. అర్హత: {job['qual']}. "
            f"దరఖాస్తుకు చివరి తేదీ {_date_te(job['last_date'])}. పూర్తి వివరాలు అధికారిక వెబ్‌సైట్‌లో చూసి, అక్కడే దరఖాస్తు చేయండి. "
            "ఎవరికీ డబ్బులు కట్టకండి.")
     voice = OUT / "voice.mp3"
@@ -281,8 +282,9 @@ def make(job):
 
 def texts(job):
     date = _date_te(job["last_date"])
-    title = f"📢 {job['org']}: {job['posts']} ఉద్యోగాలు | చివరి తేదీ {date} #Shorts"
-    desc = (f"{job['org']}\n💼 పోస్టు: {job['post']}\n👥 ఖాళీలు: {job['posts']}\n🎓 అర్హత: {job['qual']}\n"
+    n = f"{job['posts']} " if job['posts'] else ""
+    title = f"📢 {job['org']}: {n}ఉద్యోగాలు | చివరి తేదీ {date} #Shorts"
+    desc = (f"{job['org']}\n💼 పోస్టు: {job['post']}\n👥 ఖాళీలు: {job['posts'] or 'పలు (వివరాలు notification లో)'}\n🎓 అర్హత: {job['qual']}\n"
             + (f"🎂 వయసు: {job['age']}\n" if job.get("age") else "")
             + f"⏰ చివరి తేదీ: {date}\n🌐 అధికారిక వెబ్‌సైట్: {job['official_url']}\n"
             + (f"📄 అధికారిక notification: {job['pdf']}\n" if job.get("pdf") else "") + "\n"
