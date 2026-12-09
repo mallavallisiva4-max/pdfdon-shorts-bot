@@ -12,7 +12,7 @@
                 radial-gradient(900px 700px at 10% 90%, #6a1b9a 0%, transparent 60%);
     animation: drift 14s ease-in-out infinite alternate; }
   @keyframes drift { to { transform: translate(-80px, 60px) scale(1.08); } }
-  .wrap { position: relative; padding: 150px 70px 0; opacity: 0; }
+  .wrap { position: relative; padding: 110px 70px 0; opacity: 0; }
   .go .wrap { opacity: 1; }
   .in { opacity: 0; transform: translateY(40px); }
   .go .in { animation: up .7s cubic-bezier(.2,.8,.2,1) forwards; }
@@ -25,7 +25,7 @@
     background: linear-gradient(180deg, #fff 30%, #ffd166 100%); -webkit-background-clip: text; color: transparent; }
   .num-l { font-size: 70px; font-weight: 900; color: #ffd166; padding-bottom: 26px; }
   .post { margin-top: 26px; font-size: 50px; font-weight: 800; line-height: 1.35; }
-  .tile { margin-top: 30px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.15); border-radius: 32px; padding: 30px 34px; }
+  .tile { margin-top: 24px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.15); border-radius: 32px; padding: 30px 34px; }
   .k { font-size: 32px; font-weight: 700; color: #9fb3d9; }
   .v { margin-top: 10px; font-size: 44px; font-weight: 800; line-height: 1.3; }
   .date { background: linear-gradient(135deg, rgba(255,77,109,.32), rgba(255,140,66,.25)); border-color: rgba(255,120,120,.6); }
@@ -37,24 +37,39 @@
   .go .foot { animation: up .7s 4.2s forwards; }
   .foot b { color: #7dffb3; }
   .hide { display: none; }
+  body.reminder .tag { background: linear-gradient(90deg, #ff4d6d, #ff8c42); color: #fff; box-shadow: 0 12px 40px rgba(255,77,109,.45); }
 </style>
 </head>
 <body>
 <div class="bg"></div>
 <div class="wrap">
-  <div class="tag in" style="animation-delay:.1s">📢 కొత్త ఉద్యోగ నోటిఫికేషన్</div>
+  <div class="tag in" id="tag" style="animation-delay:.1s">📢 కొత్త ఉద్యోగ నోటిఫికేషన్</div>
   <div class="org in" id="org" style="animation-delay:.5s"></div>
   <div class="hero in" style="animation-delay:.9s"><div class="num" id="posts">0</div><div class="num-l">పోస్టులు</div></div>
   <div class="post in" id="post" style="animation-delay:1.5s"></div>
   <div class="tile in" style="animation-delay:2.1s"><div class="k">🎓 అర్హత</div><div class="v" id="qual"></div></div>
   <div class="tile in" id="agerow" style="animation-delay:2.6s"><div class="k">🎂 వయసు</div><div class="v" id="age"></div></div>
-  <div class="tile date in" style="animation-delay:3.1s"><div class="k">⏰ దరఖాస్తు చివరి తేదీ</div><div class="v" id="date"></div><div class="left" id="left"></div></div>
-  <div class="tile in" style="animation-delay:3.6s"><div class="k">🌐 అధికారిక వెబ్‌సైట్</div><div class="v" id="site"></div></div>
-  <div class="foot"><b>✔ Official PDF నుంచి</b> • ఎవరికీ డబ్బులు కట్టకండి<br>🔔 రోజూ కొత్త ఉద్యోగాల కోసం Subscribe</div>
+  <div class="tile date in" id="daterow" style="animation-delay:3.1s"><div class="k">⏰ దరఖాస్తు చివరి తేదీ</div><div class="v" id="date"></div><div class="left" id="left"></div><div class="left hide" id="postedl"></div></div>
+  <div class="tile in" style="animation-delay:3.6s"><div class="k" id="sitek">🌐 అధికారిక వెబ్‌సైట్</div><div class="v" id="site"></div></div>
+  <div class="foot"><b id="srcl">✔ Official PDF నుంచి</b> • ఎవరికీ డబ్బులు కట్టకండి<br>🔔 రోజూ రాత్రి 11:11 కి కొత్త ఉద్యోగాలు • Subscribe</div>
 </div>
 <script>
   window.fill = (j) => {
+    if (j.tag && j.kind !== 'reminder') document.getElementById('tag').textContent = j.tag;
+    if (j.company) {   // company opening: no vacancy count or last date; show the place and when it was posted
+      document.querySelector('.hero').style.display = 'none';
+      document.querySelector('.ok') && (document.querySelector('.ok').textContent = '✔ Company careers పేజీ నుంచి');
+      document.getElementById('srcl') && (document.getElementById('srcl').textContent = '✔ Company careers పేజీ నుంచి');
+      const dr = document.getElementById('daterow');
+      dr.querySelector('.k').textContent = '📍 ప్రదేశం';
+      j.date = j.location; j.days = 0;
+      const sk = document.getElementById('sitek'); if (sk) sk.textContent = '🔗 Careers పేజీ (ఇక్కడే apply చేయండి)';
+      const pl = document.getElementById('postedl'); if (pl && j.posted) { pl.textContent = `📅 ${j.posted} న post చేశారు`; pl.classList.remove('hide'); }
+      const row = document.querySelector('.steps .row');
+      if (row) row.textContent = '① Careers పేజీలో పూర్తి వివరాలు చదవండి ➜ ② అక్కడే apply చేయండి ➜ ③ ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి';
+    }
     for (const k of ['org', 'post', 'qual', 'date', 'site', 'age']) document.getElementById(k).textContent = j[k] || '';
+    if (j.kind === 'reminder') { document.body.classList.add('reminder'); document.getElementById('tag').textContent = `⏰ చివరి అవకాశం! ఇంకా ${j.days} రోజులే`; }
     const left = document.getElementById('left');
     if (j.days > 0) left.textContent = `ఇంకా ${j.days} రోజులు మాత్రమే`; else left.classList.add('hide');
     if (!j.age) document.getElementById('agerow').classList.add('hide');
