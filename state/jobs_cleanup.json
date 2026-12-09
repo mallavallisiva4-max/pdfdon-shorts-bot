@@ -1,0 +1,4 @@
+{
+ "mode": "report",
+ "note": "report = list what would be deleted; delete = really delete (user rule 2026-12-08: expired job posts under 10K views)"
+}
