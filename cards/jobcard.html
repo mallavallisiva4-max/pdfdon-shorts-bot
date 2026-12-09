@@ -36,27 +36,48 @@
   .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; display: flex; align-items: center; justify-content: center;
     gap: 14px; font-size: 27px; font-weight: 800; background: rgba(0,0,0,.35); border-top: 1.5px solid rgba(255,255,255,.12); }
   .hide { display: none; }
+  .steps { margin-top: 20px; background: rgba(125,255,179,.07); border: 1.5px solid rgba(125,255,179,.3); border-radius: 26px; padding: 16px 24px; }
+  .steps .k { color: #7dffb3; }
+  .steps .row { margin-top: 6px; font-size: 25px; font-weight: 700; line-height: 1.45; color: #e6f2ff; }
+  body.reminder .tag { background: linear-gradient(90deg, #ff4d6d, #ff8c42); color: #fff; box-shadow: 0 10px 30px rgba(255,77,109,.4); }
 </style>
 </head>
 <body>
 <div class="grain"></div>
 <div class="wrap">
-  <div class="top"><div class="tag">📢 కొత్త ఉద్యోగ నోటిఫికేషన్</div><div class="ok">✔ Official PDF నుంచి</div></div>
+  <div class="top"><div class="tag" id="tag">📢 కొత్త ఉద్యోగ నోటిఫికేషన్</div><div class="ok">✔ Official PDF నుంచి</div></div>
   <div class="org" id="org"></div>
   <div class="hero"><div class="num" id="posts"></div><div class="num-l">పోస్టులు</div></div>
   <div class="post" id="post"></div>
   <div class="grid">
     <div class="tile wide"><div class="k">🎓 అర్హత</div><div class="v" id="qual"></div></div>
     <div class="tile" id="agerow"><div class="k">🎂 వయసు</div><div class="v" id="age"></div></div>
-    <div class="tile date" id="daterow"><div class="k">⏰ చివరి తేదీ</div><div class="v" id="date"></div><div class="left" id="left"></div></div>
-    <div class="tile wide"><div class="k">🌐 అధికారిక వెబ్‌సైట్ (ఇక్కడే apply చేయండి)</div><div class="v" id="site"></div></div>
+    <div class="tile date" id="daterow"><div class="k">⏰ చివరి తేదీ</div><div class="v" id="date"></div><div class="left" id="left"></div><div class="left hide" id="postedl"></div></div>
+    <div class="tile wide"><div class="k" id="sitek">🌐 అధికారిక వెబ్‌సైట్ (ఇక్కడే apply చేయండి)</div><div class="v" id="site"></div></div>
   </div>
+  <div class="steps" id="steps"><div class="k">📝 ఎలా apply చేయాలి?</div>
+    <div class="row">① Official PDF పూర్తిగా చదవండి ➜ ② <span id="site2"></span> లో online దరఖాస్తు ➜ ③ చివరి తేదీకి ముందే submit చేసి print తీసుకోండి</div></div>
 </div>
 <div class="foot">✅ ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి</div>
 <script>
   window.fill = (j) => {
     if (!/^[0-9]+$/.test(String(j.posts || ''))) j.posts = 'పలు';
+    if (j.tag && j.kind !== 'reminder') document.getElementById('tag').textContent = j.tag;
+    if (j.company) {   // company opening: no vacancy count or last date; show the place and when it was posted
+      document.querySelector('.hero').style.display = 'none';
+      document.querySelector('.ok') && (document.querySelector('.ok').textContent = '✔ Company careers పేజీ నుంచి');
+      document.getElementById('srcl') && (document.getElementById('srcl').textContent = '✔ Company careers పేజీ నుంచి');
+      const dr = document.getElementById('daterow');
+      dr.querySelector('.k').textContent = '📍 ప్రదేశం';
+      j.date = j.location; j.days = 0;
+      const sk = document.getElementById('sitek'); if (sk) sk.textContent = '🔗 Careers పేజీ (ఇక్కడే apply చేయండి)';
+      const pl = document.getElementById('postedl'); if (pl && j.posted) { pl.textContent = `📅 ${j.posted} న post చేశారు`; pl.classList.remove('hide'); }
+      const row = document.querySelector('.steps .row');
+      if (row) row.textContent = '① Careers పేజీలో పూర్తి వివరాలు చదవండి ➜ ② అక్కడే apply చేయండి ➜ ③ ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి';
+    }
     for (const k of ['org', 'posts', 'post', 'qual', 'date', 'site', 'age']) document.getElementById(k).textContent = j[k] || '';
+    const s2 = document.getElementById('site2'); if (s2) s2.textContent = j.site || '';
+    if (j.kind === 'reminder') { document.body.classList.add('reminder'); document.getElementById('tag').textContent = '⏰ చివరి అవకాశం!'; }
     const left = document.getElementById('left');
     if (j.days > 0) left.textContent = `ఇంకా ${j.days} రోజులు మాత్రమే`; else left.classList.add('hide');
     if (!j.age) { document.getElementById('agerow').classList.add('hide'); document.getElementById('daterow').classList.add('wide'); }
@@ -66,6 +87,8 @@
     if ((j.post || '').length > 60) document.getElementById('post').style.fontSize = '34px';
     if ((j.qual || '').length > 70) document.getElementById('qual').style.fontSize = '28px';
     if ((j.org || '').length > 40) document.getElementById('org').style.fontSize = '38px';
+    const st = document.getElementById('steps');
+    if (st.getBoundingClientRect().bottom > 1350 - 104 - 16) st.classList.add('hide');
   };
 </script>
 </body>
