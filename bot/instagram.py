@@ -135,11 +135,12 @@ def publish_image(image, text):
         _unhost(tag)
 
 
-def publish(video, script):
-    """Returns the Reel's permalink. Raises RuntimeError when Instagram refuses it."""
+def publish(video, script, text=None):
+    """Returns the Reel's permalink. Raises RuntimeError when Instagram refuses it.
+    text: the caption as is (default: caption(script), which adds the pdfdon.com line)."""
     token = _refresh(os.environ["IG_ACCESS_TOKEN"])
     user = os.environ["IG_USER_ID"]
-    text = caption(script)
+    text = (text or caption(script))[:CAPTION_MAX]
     if _instagram_login(token):
         container, tag = _container_hosted(token, user, video, text)
     else:
