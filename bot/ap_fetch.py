@@ -5,7 +5,7 @@ text, and saves it to state/ap_inbox.json in the GitHub repo (via the GitHub API
 "Daily Jobs" workflow on GitHub then reads that inbox.
 
     python -m bot.ap_fetch --setup   # once: paste the GitHub token (input is hidden), saved for this Windows user
-    python -m bot.ap_fetch           # daily (Task Scheduler, 5:30 PM)
+    python -m bot.ap_fetch           # daily (Task Scheduler, 10:50 PM; the job post goes up at 11:11 PM)
 """
 import base64
 import datetime as dt
@@ -21,7 +21,7 @@ from . import job_sources
 REPO = "mallavallisiva4-max/pdfdon-shorts-bot"
 TOKEN_FILE = pathlib.Path.home() / ".pdfdon_github_token"
 LOG = pathlib.Path(__file__).resolve().parent.parent / "ap_fetch.log"
-MAX_ITEMS = 8
+MAX_ITEMS = 16
 
 
 def log(msg):
@@ -93,6 +93,8 @@ def main():
         return tick(sys.argv[sys.argv.index("--tick") + 1], token)
     done, _ = read_repo_json("state/jobs_done.json", token)
     done = set(done or [])
+    closed, _ = read_repo_json("state/jobs_closed.json", token)   # found closed / not a recruitment earlier
+    done |= set(closed or {})
     items = []
     today = dt.date.today()
     found = []
@@ -101,6 +103,10 @@ def main():
             found.append(read())
         except Exception as e:
             log(f"{read.__name__} failed: {type(e).__name__}")
+    try:   # central-govt and bank pages that list recruitment PDFs (NABARD, BEL, ECIL, ...): many block foreign servers too
+        found.append(job_sources.pdf_pages())
+    except Exception as e:
+        log(f"pdf_pages failed: {type(e).__name__}")
     mixed = [x[i] for i in range(max((len(x) for x in found), default=0)) for x in found if i < len(x)]
     for c in mixed:
         key = f"{c['source']}:{c['id']}"
