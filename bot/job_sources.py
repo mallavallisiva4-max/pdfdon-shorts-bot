@@ -162,3 +162,156 @@ def pdf_text(url, pages=8, chars=14000):
     reader = PdfReader(io.BytesIO(data))
     text = "\n".join((p.extract_text() or "") for p in reader.pages[:pages])
     return re.sub(r"[ \t]+", " ", text)[:chars]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# More categories (2026-12-08). Every candidate carries "category": state | central | bank | software | private.
+# Government pages that just list PDFs share one reader; the facts still come from the PDF itself (jobs.py checks
+# the last date is printed in it). Company job boards (Lever / Greenhouse public APIs) are the companies' own data.
+# ---------------------------------------------------------------------------------------------------------------
+PDF_INC = re.compile(r"advertisement|advt|recruit|engagement|notification|vacanc|walk.?in", re.I)
+PDF_EXC = re.compile(r"result|cut.?off|marks|\blist\b|handout|corrigendum|addendum|cancel|interview schedule|admit|call letter|"
+                     r"answer key|syllabus|extension|postpone|shortlist|selected|rules|indicative|faculty|certificate|format|application form|"
+                     r"annex|date notification|training|psychometric|proficiency|hindi advertisement", re.I)
+
+# (source, category, list page, org in Telugu, official site)
+PDF_PAGES = [
+    ("NABARD", "bank", "https://www.nabard.org/careers-notices1.aspx?cid=693&id=26",
+     "నాబార్డ్ - నేషనల్ బ్యాంక్ ఫర్ అగ్రికల్చర్ అండ్ రూరల్ డెవలప్‌మెంట్ (NABARD)", "https://www.nabard.org"),
+    ("CANARA", "bank", "https://canarabank.com/pages/Recruitment", "కెనరా బ్యాంక్ (Canara Bank)", "https://canarabank.com"),
+    ("BEL", "central", "https://bel-india.in/job-notifications/", "భారత్ ఎలక్ట్రానిక్స్ లిమిటెడ్ (BEL)", "https://bel-india.in"),
+    ("ECIL", "central", "https://www.ecil.co.in/jobs.html", "ఎలక్ట్రానిక్స్ కార్పొరేషన్ ఆఫ్ ఇండియా లిమిటెడ్ (ECIL), హైదరాబాద్", "https://www.ecil.co.in"),
+    ("AAI", "central", "https://www.aai.aero/en/careers/recruitment", "ఎయిర్‌పోర్ట్స్ అథారిటీ ఆఫ్ ఇండియా (AAI)", "https://www.aai.aero"),
+]
+
+
+def pdf_page(source, category, page, org, site):
+    """Recruitment PDFs listed on one official page (link text + the text just before it as the title)."""
+    import hashlib
+    html = fetch(page).decode("utf-8", "ignore")
+    out, seen = [], set()
+    for m in re.finditer(r'<a[^>]+href="([^"]+\.pdf)"[^>]*>(.*?)</a>', html, re.S | re.I):
+        url = urllib.parse.quote(urllib.parse.urljoin(page, m.group(1).strip()), safe=":/?&=%#+,;@")   # links with spaces
+        before = _clean(html[max(0, m.start() - 600):m.start()])[-160:]
+        title = (before + " " + _clean(m.group(2))).strip()
+        near = _clean(m.group(2)) + " " + before[-60:]
+        if url in seen or not PDF_INC.search(near) or PDF_EXC.search(near):
+            continue
+        seen.add(url)
+        out.append({"source": source, "category": category, "id": hashlib.sha1(url.encode()).hexdigest()[:12],
+                    "title": title[-160:], "url": url, "site": site, "org": org, "end_date": ""})
+    return out[:12]
+
+
+def pdf_pages():
+    out = []
+    for args in PDF_PAGES:
+        try:
+            items = pdf_page(*args)
+            print(f"  {args[0]}: {len(items)} recruitment PDFs")
+            out += items
+        except Exception as e:
+            print(f"  {args[0]} failed: {type(e).__name__}: {str(e)[:100]}")
+    return out
+
+
+def pdf_pages_any():
+    """Direct read on GitHub, plus the PDF text the laptop sent (many of these sites block foreign servers)."""
+    inbox = {x["id"]: x for x in ap_inbox() if x.get("category") in ("central", "bank") and x.get("source") != "SSC"}
+    items = pdf_pages()
+    for it in items:
+        if it["id"] in inbox:
+            it["text"] = inbox[it["id"]].get("text", "")
+    seen = {it["id"] for it in items}
+    return [x for x in inbox.values() if x["id"] not in seen] + sorted(items, key=lambda x: not x.get("text"))
+
+
+# Company job boards: (board api, slug, company name in Telugu)
+COMPANIES = [
+    ("lever", "zeta", "జీటా (Zeta)"), ("lever", "meesho", "మీషో (Meesho)"), ("lever", "paytm", "పేటీఎం (Paytm)"),
+    ("greenhouse", "groww", "గ్రో (Groww)"), ("greenhouse", "rubrik", "రూబ్రిక్ (Rubrik)"),
+    ("greenhouse", "databricks", "డేటాబ్రిక్స్ (Databricks)"), ("greenhouse", "druva", "డ్రువా (Druva)"),
+]
+CITIES = ("Hyderabad", "Visakhapatnam", "Vijayawada", "Bengaluru", "Bangalore", "Chennai", "Pune")
+SOFTWARE = re.compile(r"engineer|developer|software|\bsde\b|data|qa\b|test|devops|cloud|frontend|front-end|backend|back-end|"
+                      r"full.?stack|android|ios\b|machine learning|\bml\b|\bai\b|security|sre\b|programmer|analyst", re.I)
+TOO_SENIOR = re.compile(r"\b(director|vp|vice president|head|principal|staff|chief|architect|senior manager|avp)\b", re.I)
+NOT_PERMANENT = re.compile(r"intern|contract|temporary|apprentice|freelance|part.?time", re.I)
+
+
+def _board(kind, slug):
+    import json
+    if kind == "lever":
+        rows = json.loads(fetch(f"https://api.lever.co/v0/postings/{slug}?mode=json").decode("utf-8", "ignore"))
+        for r in rows:
+            c = r.get("categories") or {}
+            yield {"id": r["id"], "title": r.get("text", ""), "loc": c.get("location") or "", "commitment": c.get("commitment") or "",
+                   "url": r.get("hostedUrl", ""), "text": r.get("descriptionPlain", "") + "\n" + "\n".join(
+                       f"{x.get('text', '')}\n{_clean(x.get('content', ''))}" for x in r.get("lists") or []),
+                   "posted": dt.datetime.fromtimestamp(int(r.get("createdAt", 0)) / 1000).date().isoformat()}
+    else:
+        import html as H
+        rows = json.loads(fetch(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true").decode("utf-8", "ignore"))["jobs"]
+        for r in rows:
+            yield {"id": str(r["id"]), "title": r.get("title", ""), "loc": (r.get("location") or {}).get("name", ""),
+                   "commitment": "", "url": r.get("absolute_url", ""), "text": _clean(H.unescape(r.get("content", ""))),
+                   "posted": (r.get("first_published") or r.get("updated_at") or "")[:10]}
+
+
+def companies():
+    """Full-time openings in AP/TS/South India cities from the companies' own job boards, newest first.
+    category: software (tech titles) or private (other permanent roles)."""
+    out = []
+    for kind, slug, name in COMPANIES:
+        try:
+            for r in _board(kind, slug):
+                if not any(c in r["loc"] for c in CITIES) or NOT_PERMANENT.search(r["title"] + " " + r["commitment"]):
+                    continue
+                if TOO_SENIOR.search(r["title"]) or len(r["text"]) < 400:
+                    continue
+                if not r["posted"] or (dt.date.today() - dt.date.fromisoformat(r["posted"])).days > 30:
+                    continue   # only fresh openings
+                out.append({"source": f"{kind.upper()}-{slug}", "category": "software" if SOFTWARE.search(r["title"]) else "private",
+                            "id": r["id"], "title": r["title"], "url": r["url"], "site": r["url"], "org": name,
+                            "end_date": "", "text": r["text"][:14000], "location": r["loc"], "posted": r["posted"]})
+        except Exception as e:
+            print(f"  {slug} board failed: {type(e).__name__}: {str(e)[:100]}")
+    out.sort(key=lambda x: x["posted"], reverse=True)
+    print(f"  companies: {sum(x['category'] == 'software' for x in out)} software, {sum(x['category'] == 'private' for x in out)} private")
+    return out
+
+
+def open_on_board(source, job_id):
+    """Is a company posting still listed? (None when the board could not be read.)"""
+    kind, slug = source.split("-", 1)
+    try:
+        return any(r["id"] == job_id for r in _board(kind.lower(), slug))
+    except Exception:
+        return None
+
+
+def categorized(prefer=()):
+    """All sources with their category; the preferred categories first, then the rest (each newest-first)."""
+    state = []
+    for read in (appsc_any, tgpsc_any):
+        try:
+            items = read()
+            print(f"  {read.__name__}: {len(items)} notifications")
+            state.append(items)
+        except Exception as e:
+            print(f"  {read.__name__} failed: {type(e).__name__}: {str(e)[:120]}")
+    mixed = [x[i] for i in range(max((len(x) for x in state), default=0)) for x in state if i < len(x)]
+    for x in mixed:
+        x.setdefault("category", "state")
+    groups = {"state": mixed, "central": [], "bank": [], "software": [], "private": []}
+    try:
+        for x in ssc():
+            groups["central"].append({**x, "category": "central"})
+    except Exception as e:
+        print(f"  ssc failed: {type(e).__name__}")
+    for x in pdf_pages_any():
+        groups[x["category"]].append(x)
+    for x in companies():
+        groups[x["category"]].append(x)
+    order = list(prefer) + [c for c in groups if c not in prefer]
+    return [x for c in order for x in groups[c]]
