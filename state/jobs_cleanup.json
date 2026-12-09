@@ -1,4 +1,5 @@
 {
- "mode": "report",
- "note": "report = list what would be deleted; delete = really delete (user rule 2026-12-08: expired job posts under 10K views)"
+ "mode": "delete",
+ "approved": "2026-12-09 user OK (చాట్‌లో 'అవును, delete చేయి')",
+ "note": "delete = expired job posts under 10K views are really deleted; report = list only"
 }
