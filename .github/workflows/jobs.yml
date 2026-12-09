@@ -1,17 +1,16 @@
 name: Daily Jobs
 
-# One confirmed government job notification every evening: card to Instagram, short video to YouTube.
-# GitHub sometimes starts scheduled runs late or skips them, so there are backup runs later in the evening.
+# One job post every night at 11:11 PM India time, on the weekly plan in bot/jobs.py (Short / long video / job card;
+# AP-TS state, central, bank, software, private). Long days post the video the laptop made. bot/jobs.py makes
+# everything first and waits for 23:11 before publishing; automatic runs before 22:30 do nothing.
 # Every run first checks whether a job was already posted today (India date); if so it does nothing.
 on:
-  push:   # the laptop's 5:30 PM task sends AP/TS notifications into this file; post right after
+  push:   # the laptop's 10:50 PM task sends notifications into this file; that starts the run
     branches: [main]
     paths: [state/ap_inbox.json]
-  schedule:
-    - cron: "13 12 * * *"   # 5:43 PM IST - main run (after the laptop's 5:30 AP fetch; lands near 6 PM)
-    - cron: "37 14 * * *"   # 8:07 PM IST - backup
-    - cron: "19 16 * * *"   # 9:49 PM IST - backup
-    - cron: "23 17 * * *"   # 10:53 PM IST - last backup, still before midnight
+  schedule:   # backups only (GitHub often starts these an hour or more late)
+    - cron: "5 17 * * *"    # 10:35 PM IST
+    - cron: "25 17 * * *"   # 10:55 PM IST
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,7 +28,7 @@ concurrency:
 jobs:
   job:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60   # includes waiting for the 11:11 PM slot
     steps:
       - uses: actions/checkout@v4
         with:
