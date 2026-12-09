@@ -235,7 +235,7 @@ COMPANIES = [
 CITIES = ("Hyderabad", "Visakhapatnam", "Vijayawada", "Bengaluru", "Bangalore", "Chennai", "Pune")
 SOFTWARE = re.compile(r"engineer|developer|software|\bsde\b|data|qa\b|test|devops|cloud|frontend|front-end|backend|back-end|"
                       r"full.?stack|android|ios\b|machine learning|\bml\b|\bai\b|security|sre\b|programmer|analyst", re.I)
-TOO_SENIOR = re.compile(r"\b(director|vp|vice president|head|principal|staff|chief|architect|senior manager|avp)\b", re.I)
+TOO_SENIOR = re.compile(r"\b(director|vp|vice president|head|principal|staff|chief|architect|senior|sr|lead|avp)\b", re.I)
 NOT_PERMANENT = re.compile(r"intern|contract|temporary|apprentice|freelance|part.?time", re.I)
 
 
@@ -277,6 +277,7 @@ def companies():
         except Exception as e:
             print(f"  {slug} board failed: {type(e).__name__}: {str(e)[:100]}")
     out.sort(key=lambda x: x["posted"], reverse=True)
+    out.sort(key=lambda x: not any(c in x["location"] for c in ("Hyderabad", "Visakhapatnam", "Vijayawada")))   # AP/TS first
     print(f"  companies: {sum(x['category'] == 'software' for x in out)} software, {sum(x['category'] == 'private' for x in out)} private")
     return out
 
