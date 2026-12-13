@@ -237,10 +237,13 @@ def script_for(jobs, segs):
             "⚠️ Apply చేసే ముందు అధికారిక notification పూర్తిగా చదవండి. ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి.\n"
             "🔔 రోజూ రాత్రి 11:11 కి కొత్త ప్రభుత్వ ఉద్యోగాలు.\n\n" + tags)
     ig = (f"📢 ఈ వారం ఉద్యోగాలు ({len(jobs)})\n\n"
-          + "\n".join(f"{i}. {_short(j)} - చివరి తేదీ {_d(j['last_date'])}" for i, j in enumerate(jobs, 1))
+          + "\n".join(f"{i}. {_short(j)} - " + (f"చివరి తేదీ {_d(j['last_date'])}" if j.get("last_date") else f"📍 {j.get('location', '')}")
+                      for i, j in enumerate(jobs, 1))
           + "\n\nపూర్తి వివరాలు, official links: YouTube video description లో.\n"
           "⚠️ ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి.\n\n" + tags + " #Reels")
-    title = f"ఈ వారం ఉద్యోగాలు | {len(jobs)} Jobs (ప్రభుత్వ, బ్యాంక్, Software, Private) | {today:%d-%m-%Y} | Telugu Jobs"
+    names = {"state": "AP/TS ప్రభుత్వ", "central": "కేంద్ర ప్రభుత్వ", "bank": "బ్యాంక్", "software": "Software", "private": "Private"}
+    kinds = ", ".join(dict.fromkeys(names[j.get("category", "state")] for j in jobs))   # only what is in the video
+    title = f"ఈ వారం ఉద్యోగాలు | {len(jobs)} Jobs ({kinds}) | {today:%d-%m-%Y} | Telugu Jobs"
     return {"title": title[:100], "description": desc, "ig_caption": ig,
             "tags": ["telugu jobs", "govt jobs", "ap jobs", "ts jobs", "job notification", "weekly jobs telugu"]}
 
