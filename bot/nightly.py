@@ -24,6 +24,14 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 def main():
     tick = json.loads(TICK.read_text(encoding="utf-8"))
+    if tick.get("check_instagram"):   # test only: is the Instagram token still accepted? posts nothing
+        import os
+        from . import instagram
+        tok = os.environ.get("IG_ACCESS_TOKEN", "")
+        print("Instagram token type:", "Instagram Login" if tok.startswith("IG") else "Facebook Page", "| configured:", instagram.configured())
+        r = instagram._call(tok, "GET", os.environ["IG_USER_ID"], fields="username,media_count")
+        print("Instagram OK:", r.get("username"), "media", r.get("media_count"))
+        return
     folder = tick["folder"]
     done = json.loads(DONE.read_text(encoding="utf-8")) if DONE.exists() else []
     if any(d["folder"] == folder for d in done):
