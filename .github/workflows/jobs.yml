@@ -6,6 +6,7 @@ name: Daily Jobs
 # Every run first checks whether a job was already posted today (India date); if so it does nothing.
 on:
   push:   # the laptop's 10:50 PM task sends notifications into this file; that starts the run
+  # also started every night ~10:45 PM by cron-job.org (workflow_dispatch with nightly=true), so the laptop may be off
     branches: [main]
     paths: [state/ap_inbox.json]
   schedule:   # backups only (GitHub often starts these an hour or more late)
@@ -17,6 +18,10 @@ on:
         description: "Test only - find and make, do not post"
         type: boolean
         default: true
+      nightly:
+        description: "Nightly run from the outside timer (cron-job.org): behaves like the laptop push, posts at 11:11 PM"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # temporary GitHub Release for the Instagram image, and the state file
@@ -37,7 +42,7 @@ jobs:
       - name: Skip if today's job is already posted
         id: check
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then exit 0; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.nightly }}" != "true" ]; then exit 0; fi
           # The job post belongs to the evening: automatic runs post only from 5 PM to midnight (India time).
           # GitHub sometimes starts last night's backups after midnight - those must not use up today's 6 PM post.
           if [ "$(TZ=Asia/Kolkata date +%-H)" -lt 17 ]; then echo "Before 5 PM India time - not posting now."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -85,7 +90,8 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           GH_TOKEN: ${{ github.token }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.nightly }}
+          JOBS_NIGHTLY: ${{ github.event_name == 'workflow_dispatch' && inputs.nightly }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             python -m bot.jobs --dry-run
