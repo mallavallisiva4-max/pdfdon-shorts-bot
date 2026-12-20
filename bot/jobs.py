@@ -482,7 +482,9 @@ def main():
     done = _load(DONE, [])
     closed = _load(CLOSED, {})
     posted = _load(POSTED, [])
-    auto = os.environ.get("GITHUB_EVENT_NAME") in ("push", "schedule") and not (args.dry_run or args.sample)
+    # automatic = laptop push, GitHub timer, or the nightly outside timer (cron-job.org -> workflow_dispatch nightly=true)
+    auto = (os.environ.get("GITHUB_EVENT_NAME") in ("push", "schedule") or os.environ.get("JOBS_NIGHTLY") == "true") \
+        and not (args.dry_run or args.sample)
     if auto and dt.datetime.now(IST).strftime("%H:%M") < EARLIEST:
         print(f"Job posts go up at {POST_AT} India time - nothing to do at this hour.")
         return
