@@ -290,6 +290,9 @@ def main():
     fmt, cats = todays_plan()
     if fmt != "long" and not force:
         log("long video: today is not a long-video day"); return
+    # The task runs several times on a long day (whenever the laptop is on); build only once.
+    if not (dry or force) and _api("GET", f"https://api.github.com/repos/{REPO}/releases/tags/jobs-long-{_today():%Y%m%d}", token):
+        log("long video: today's video is already on GitHub"); return
     every = open_jobs(posted or [])
     jobs = [j for j in every if j.get("category", "state") in cats]
     if len(jobs) < MIN_JOBS:
