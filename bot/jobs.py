@@ -176,7 +176,7 @@ def find_job(done, closed=None, prefer=()):
     from . import gemini, job_sources
     closed = {} if closed is None else closed
     today = _today()
-    tried = 0
+    tried = {"gov": 0, "company": 0}   # separate budgets: stale govt PDFs must not hide open company jobs
     for c in job_sources.categorized(prefer):
         key = f"{c['source']}:{c['id']}"
         if key in done or key in closed:
@@ -188,9 +188,12 @@ def find_job(done, closed=None, prefer=()):
                     continue  # closed (TGPSC gives the date in its list)
             except ValueError:
                 pass
-        if tried >= 8:
-            break
-        tried += 1
+        kind = "company" if c.get("category") in ("software", "private") else "gov"
+        if tried[kind] >= (8 if kind == "gov" else 4):
+            if all(tried[k] >= (8 if k == "gov" else 4) for k in tried):
+                break
+            continue
+        tried[kind] += 1
         print(f"  checking [{c.get('category')}] {key}: {c['title'][:90]}")
         if c.get("category") in ("software", "private"):
             job = _company_facts(c, closed, key)
