@@ -1,5 +1,7 @@
-"""Long job-roundup video - runs on the user's LAPTOP on the long-video days of the weekly plan
-(bot/jobs.py SCHEDULE: Tuesday and Friday; Task Scheduler 10:20 PM).
+"""Long job-roundup video for the long-video days of the weekly plan (bot/jobs.py SCHEDULE: Tuesday and Friday).
+
+Two ways to make it: the user's LAPTOP (Task Scheduler, several times on those days) makes it with meme clips and its
+sound library; when the laptop was off, the nightly GitHub run makes it itself (build_for_nightly) with our own sounds.
 
 Reads state/jobs_posted.json (jobs the daily bot posted, facts from the official PDFs / company pages), keeps the
 ones still open in the day's categories (all categories when that is too few), and makes one 16:9 video: a meme opener, one slide per job with Telugu voice, a meme + subscribe ending.
@@ -36,13 +38,18 @@ FINISHED = LIB / "OUTPUT VIDEOS"
 W, H, FPS = 1920, 1080, 30
 VOICE = dict(voice="te-IN-MohanNeural", rate="+4%")
 MIN_JOBS = 3
+HAVE_MEMES = len(MEMES) > 212   # only on the laptop; on GitHub the video is slides + voice + our own sounds
 # memes (index in the sorted ALL MEMES list, start, length, caption): crying opener, excited ending
 MEME_OPEN = (4, 3.6, 3.4, "ఉద్యోగం కోసం ఎదురు చూపులా? 😩")
 MEME_END = (212, 0.0, 3.3, "Notification వచ్చేసింది! 🎉")
 WHOOSH = SND / "Cinematic/Whooshes/ES_Crescendo Whoosh 1 - SFX Producer.mp3"
 CHIME = SND / "Notifications/ES_Chime Notification - SFX Producer.mp3"
 STAB = SND / "Reveals/ES_Synth Stab Reveal 2 - SFX Producer.mp3"
-BED = ROOT / "stories" / "sfx" / "newsbed.mp3"   # our own synthesized music bed (no Content ID risk)
+OWN = ROOT / "stories" / "sfx"   # sounds we synthesized ourselves (in the repo)
+WHOOSH = WHOOSH if WHOOSH.exists() else OWN / "whoosh.mp3"
+CHIME = CHIME if CHIME.exists() else OWN / "ding.mp3"
+STAB = STAB if STAB.exists() else OWN / "tada.mp3"
+BED = OWN / "newsbed.mp3"   # our own synthesized music bed (no Content ID risk)
 
 
 def _today():
@@ -68,11 +75,13 @@ def dur(p):
 
 
 def open_jobs(posted):
-    """Government jobs whose last date is ahead, then company openings posted in the last 14 days."""
+    """Government jobs whose last date is ahead, then company openings posted in the last 14 days that are
+    still listed on the company's own job board right now (not listed, or board unreadable: left out)."""
+    from .job_sources import open_on_board
     today = _today()
     gov = sorted([j for j in posted if j.get("last_date", "") > today.isoformat()], key=lambda j: j["last_date"])
     com = [j for j in posted if not j.get("last_date") and j.get("posted_on", "") >= (today - dt.timedelta(days=14)).isoformat()
-           and not j.get("closed_on")]
+           and not j.get("closed_on") and open_on_board(j["source"], j.get("job_id") or j["key"].split(":", 1)[1])]
     return gov + com
 
 
@@ -105,7 +114,7 @@ def slides(jobs):
     data = {"today": today.strftime("%d-%m-%Y"), "jobs": [{"short": _short(j), "date": _d(j["last_date"]) if j.get("last_date") else
                                                            "📍 " + j.get("location", "")[:14]} for j in jobs]}
     with sync_playwright() as p:
-        b = p.chromium.launch(channel=os.environ.get("STORY_CHROME", "chrome"), headless=True)
+        b = p.chromium.launch(channel=os.environ.get("STORY_CHROME") or ("chrome" if os.name == "nt" else None), headless=True)
         pg = b.new_page(viewport={"width": W, "height": H})
         pg.goto((ROOT / "cards" / "jobweekly.html").as_uri())
         pg.evaluate("d => window.show('intro', d)", data); pg.wait_for_timeout(400)
@@ -138,9 +147,9 @@ def build(jobs):
     asyncio.run(_tts(items))
     slides(jobs)
     # timeline: meme, intro slide, job slides, meme, end slide
-    segs = [dict(kind="meme", meme=MEME_OPEN)]
+    segs = [dict(kind="meme", meme=MEME_OPEN)] if HAVE_MEMES else []
     for i, (kind, text) in enumerate(items):
-        if kind == "end":
+        if kind == "end" and HAVE_MEMES:
             segs.append(dict(kind="meme", meme=MEME_END))
         v = OUT / f"v{i}.mp3"
         segs.append(dict(kind="slide", png=OUT / f"slide{i}.png", voice=v, text=text, role=kind,
@@ -152,6 +161,7 @@ def build(jobs):
         s["start"] = t
         t += s["len"]
     total = t
+    first = next(s["start"] for s in segs if s["kind"] == "slide")   # where the intro slide starts
 
     ins, vf, af, mix = [], [], [], []
 
@@ -194,15 +204,16 @@ def build(jobs):
                 kw = add(["-i", str(WHOOSH)])
                 a(f"{kw}:a", f"atrim=0:1.2,volume=0.3,adelay={int(max(s['start'] - 0.5, 0) * 1000)}:all=1")
     if CHIME.exists():
-        kc = add(["-i", str(CHIME)]); a(f"{kc}:a", f"atrim=0:2,volume=0.4,adelay={int((segs[1]['start'] + 0.1) * 1000)}:all=1")
+        kc = add(["-i", str(CHIME)]); a(f"{kc}:a", f"atrim=0:2,volume=0.4,adelay={int((first + 0.1) * 1000)}:all=1")
     if STAB.exists():
         ks = add(["-i", str(STAB)]); a(f"{ks}:a", f"atrim=0:2.5,volume=0.35,adelay={int(segs[-1]['start'] * 1000)}:all=1")
     if BED.exists():
         kb = add(["-stream_loop", "-1", "-i", str(BED)])
-        a(f"{kb}:a", f"atrim=0:{total:.2f},volume=0.10,afade=t=out:st={total - 2:.2f}:d=2,adelay={int(segs[1]['start'] * 1000)}:all=1")
+        a(f"{kb}:a", f"atrim=0:{total:.2f},volume=0.10,afade=t=out:st={total - 2:.2f}:d=2,adelay={int(first * 1000)}:all=1")
     (OUT / "caps.ass").write_text("\n".join(ass), encoding="utf-8")
     subs = str(OUT / "caps.ass").replace("\\", "/").replace(":", "\\:")
-    vf.append("".join(f"[s{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,ass='{subs}',"
+    caps = f"ass='{subs}'," if HAVE_MEMES else ""   # captions exist only on the meme clips
+    vf.append("".join(f"[s{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,{caps}"
               f"fade=t=out:st={total - 0.6:.2f}:d=0.6[vout]")
     af.append("".join(mix) + f"amix=inputs={len(mix)}:normalize=0:duration=longest,atrim=0:{total:.2f},"
               "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
@@ -279,6 +290,31 @@ def hand_over(token, files):
     log(f"long video handed over to GitHub ({tag})")
 
 
+def pick(posted, cats):
+    """Open jobs of the day's categories; all open jobs when those are too few. At most 8."""
+    every = open_jobs(posted or [])
+    jobs = [j for j in every if j.get("category", "state") in cats]
+    return (jobs if len(jobs) >= MIN_JOBS else every)[:8]
+
+
+def render(jobs):
+    video, segs, total = build(jobs)
+    (OUT / "script.json").write_text(json.dumps(script_for(jobs, segs), ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"made {video.name} ({len(jobs)} jobs, {total:.0f} s, {video.stat().st_size / 1e6:.1f} MB)")
+    return video
+
+
+def build_for_nightly(posted, cats):
+    """For the nightly GitHub run when the laptop left no video: the folder with long.mp4, thumb.jpg and script.json,
+    or None when fewer than 3 jobs are open."""
+    jobs = pick(posted, cats)
+    if len(jobs) < MIN_JOBS:
+        print(f"  only {len(jobs)} open jobs - no long video today")
+        return None
+    render(jobs)
+    return OUT
+
+
 def main():
     dry, force = "--dry-run" in sys.argv, "--force" in sys.argv
     token = TOKEN_FILE.read_text(encoding="utf-8").strip()
@@ -293,19 +329,14 @@ def main():
     # The task runs several times on a long day (whenever the laptop is on); build only once.
     if not (dry or force) and _api("GET", f"https://api.github.com/repos/{REPO}/releases/tags/jobs-long-{_today():%Y%m%d}", token):
         log("long video: today's video is already on GitHub"); return
-    every = open_jobs(posted or [])
-    jobs = [j for j in every if j.get("category", "state") in cats]
-    if len(jobs) < MIN_JOBS:
-        jobs = every   # too few in today's categories: all open jobs
+    if not (dry or force) and f"LONG:{_today().isoformat()}" in (read_repo_json("state/jobs_done.json", token)[0] or []):
+        log("long video: today's video is already posted"); return
+    jobs = pick(posted, cats)
     if len(jobs) < MIN_JOBS and not force:
         log(f"weekly: only {len(jobs)} open jobs - no roundup this week"); return
     if not jobs:
         log("weekly: no open jobs"); return
-    jobs = jobs[:8]
-    video, segs, total = build(jobs)
-    script = script_for(jobs, segs)
-    (OUT / "script.json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"made {video} ({total:.0f} s, {video.stat().st_size / 1e6:.1f} MB)")
+    video = render(jobs)
     if FINISHED.exists():
         shutil.copy2(video, FINISHED / f"Jobs Long {_today():%Y-%m-%d}.mp4")
     if dry:
