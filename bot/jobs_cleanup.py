@@ -36,19 +36,23 @@ _board_cache = {}
 
 
 def expired(text):
-    """True / False, or None when the text has nothing to judge by."""
+    """True only when EVERY job in the post is over (a long video lists several): all last dates have passed and
+    every company opening is gone from its board. None when there is nothing to judge by, or a board can't be read."""
     dates = [dt.date(int(y), int(m), int(d)) for d, m, y in DATE.findall(text)]
-    if dates:
-        return max(dates) < _today()
-    m = COMPANY_ID.search(text)
-    if m:
-        from . import job_sources
-        key = (m.group(1), m.group(2))
+    company = COMPANY_ID.findall(text)
+    if not dates and not company:
+        return None
+    if dates and max(dates) >= _today():
+        return False
+    for key in company:
         if key not in _board_cache:
+            from . import job_sources
             _board_cache[key] = job_sources.open_on_board(*key)
-        listed = _board_cache[key]
-        return None if listed is None else not listed
-    return None
+        if _board_cache[key] is None:
+            return None
+        if _board_cache[key]:
+            return False
+    return True
 
 
 def youtube_items():
