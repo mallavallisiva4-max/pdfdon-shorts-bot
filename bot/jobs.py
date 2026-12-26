@@ -443,10 +443,23 @@ def _long_ready():
         return False
 
 
-def post_long(dry_run):
-    tag, folder = _long_tag(), OUT / "long"
-    folder.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["gh", "release", "download", tag, "-D", str(folder), "--clobber"], check=True)
+def _build_long(posted, prefer):
+    """The laptop left no long video today: make one here (slides, voice, our own sounds). None if it can't be made."""
+    try:
+        from . import jobs_weekly
+        return jobs_weekly.build_for_nightly(posted, prefer)
+    except Exception as e:   # never lose the day's post over this: the caller posts a Short instead
+        print(f"  long video could not be made ({type(e).__name__}: {str(e)[:300]})")
+        return None
+
+
+def post_long(dry_run, folder=None):
+    """folder: a video made in this run; without it, the laptop's video is taken from the GitHub Release."""
+    tag, from_release = _long_tag(), folder is None
+    if from_release:
+        folder = OUT / "long"
+        folder.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["gh", "release", "download", tag, "-D", str(folder), "--clobber"], check=True)
     script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
     video, thumb = folder / "long.mp4", folder / "thumb.jpg"
     print(f"Long video: {script['title']}")
@@ -455,7 +468,8 @@ def post_long(dry_run):
     from . import instagram, youtube_upload
     video_id = youtube_upload.upload(video, thumb if thumb.exists() else video, script, privacy="public")
     print(f"YouTube long: https://youtu.be/{video_id}")
-    subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)   # posted: never again
+    if from_release:
+        subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)   # posted: never again
     if instagram.configured():
         try:
             print(f"Instagram long Reel: {instagram.publish(video, script, text=script.get('ig_caption') or script['description'])}")
@@ -494,9 +508,14 @@ def main():
     fmt, prefer = todays_plan()
     fmt = args.format or fmt
     print(f"Today's plan: {fmt}, categories first: {', '.join(prefer)}")
+    long_folder = None
     long_ready = fmt == "long" and not args.sample and _long_ready()
+    if fmt == "long" and not long_ready and not args.sample:
+        print("  no long video from the laptop today - making it here")
+        long_folder = _build_long(posted, prefer)
+        long_ready = long_folder is not None
     if fmt == "long" and not long_ready:
-        print("  no long video from the laptop today - posting a Short instead")
+        print("  no long video today - posting a Short instead")
         fmt = "short"
     job = kind = None
     if not long_ready:
@@ -524,7 +543,7 @@ def main():
     if args.dry_run or args.sample:
         print("Dry run - not posting")
         if long_ready:
-            post_long(dry_run=True)
+            post_long(dry_run=True, folder=long_folder)
         if not args.no_cleanup and not args.sample:
             from . import jobs_cleanup
             jobs_cleanup.run("report")
@@ -553,7 +572,7 @@ def main():
             except Exception as e:
                 print(f"Instagram failed: {e}")
     if long_ready:
-        post_long(dry_run=False)
+        post_long(dry_run=False, folder=long_folder)
         done.append(f"LONG:{_today().isoformat()}")   # lets the workflow record "Job posted" for today
         DONE.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
         _output("saved", "true")
