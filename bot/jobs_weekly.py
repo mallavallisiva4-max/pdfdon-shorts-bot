@@ -97,7 +97,7 @@ def lines_for(jobs):
         days = (dt.date.fromisoformat(j["last_date"][:10]) - _today()).days
         count = f"మొత్తం {j['posts']} పోస్టులు" if str(j.get("posts", "")).isdigit() else "పలు పోస్టులు"
         out.append(("job", f"నంబర్ {i}. {j['org']}. {j['post']}. {count}. అర్హత: {j['qual']}. "
-                           f"చివరి తేదీ {_d(j['last_date'])}, అంటే ఇంకా {days} రోజులు మాత్రమే."))
+                           f"చివరి తేదీ {_d(j['last_date'])}, " + ("అంటే రేపే చివరి రోజు." if days == 1 else f"అంటే ఇంకా {days} రోజులు మాత్రమే.")))
     out.append(("end", "Apply చేసి ఉద్యోగం కొట్టండి! ఉద్యోగం కోసం ఎవరికీ డబ్బులు కట్టకండి, అధికారిక వెబ్‌సైట్‌లోనే apply చేయండి. "
                        "రోజూ రాత్రి పదకొండు గంటల పదకొండు నిమిషాలకు కొత్త ఉద్యోగాలు. Subscribe చేయండి."))
     return out
@@ -111,8 +111,8 @@ async def _tts(items):
 def slides(jobs):
     from playwright.sync_api import sync_playwright
     today = _today()
-    data = {"today": today.strftime("%d-%m-%Y"), "jobs": [{"short": _short(j), "date": _d(j["last_date"]) if j.get("last_date") else
-                                                           "📍 " + j.get("location", "")[:14]} for j in jobs]}
+    data = {"today": today.strftime("%d-%m-%Y"), "jobs": [{"short": _short(j), "date": "⏰ " + _d(j["last_date"]) if j.get("last_date") else
+                                                           "📍 " + j.get("location", "").split(",")[0]} for j in jobs]}
     with sync_playwright() as p:
         b = p.chromium.launch(channel=os.environ.get("STORY_CHROME") or ("chrome" if os.name == "nt" else None), headless=True)
         pg = b.new_page(viewport={"width": W, "height": H})
