@@ -18,6 +18,11 @@ on:
         description: "Test only - find and make, do not post"
         type: boolean
         default: true
+      format:
+        description: "Test only: which format to make (empty = today's plan)"
+        type: choice
+        options: ["", short, card, long]
+        default: ""
       nightly:
         description: "Nightly run from the outside timer (cron-job.org): behaves like the laptop push, posts at 11:11 PM"
         type: boolean
@@ -91,10 +96,11 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.nightly }}
+          TEST_FORMAT: ${{ inputs.format }}
           JOBS_NIGHTLY: ${{ github.event_name == 'workflow_dispatch' && inputs.nightly }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            python -m bot.jobs --dry-run
+            python -m bot.jobs --dry-run ${TEST_FORMAT:+--format "$TEST_FORMAT"}
           else
             python -m bot.jobs
           fi
@@ -108,6 +114,9 @@ jobs:
             out_jobs/job.jpg
             out_jobs/job.mp4
             out_jobs/post.json
+            out_weekly/long.mp4
+            out_weekly/thumb.jpg
+            out_weekly/script.json
           retention-days: 14
           if-no-files-found: ignore
 
