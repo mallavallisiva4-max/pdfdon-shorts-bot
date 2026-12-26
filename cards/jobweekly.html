@@ -24,14 +24,14 @@
     font-size: 34px; font-weight: 800; display: flex; justify-content: space-between; gap: 20px; }
   .li span { color: #ffb3c1; white-space: nowrap; }
   /* job slide */
-  .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 50px; margin-top: 34px; }
+  .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 50px; margin-top: 28px; }
   .org { font-size: 50px; font-weight: 800; line-height: 1.3; color: #cfe0ff; }
   .hero { margin-top: 20px; display: flex; align-items: flex-end; gap: 24px; }
   .num { font-size: 210px; font-weight: 900; line-height: .9; letter-spacing: -5px;
     background: linear-gradient(180deg, #fff 30%, #ffd166 100%); -webkit-background-clip: text; color: transparent; }
   .num-l { font-size: 60px; font-weight: 900; color: #ffd166; padding-bottom: 20px; }
   .post { margin-top: 22px; font-size: 50px; font-weight: 800; line-height: 1.35; }
-  .tile { background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.14); border-radius: 28px; padding: 24px 30px; margin-bottom: 22px; }
+  .tile { background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.14); border-radius: 28px; padding: 17px 28px; margin-bottom: 15px; }
   .k { font-size: 30px; font-weight: 700; color: #9fb3d9; }
   .v { margin-top: 8px; font-size: 42px; font-weight: 800; line-height: 1.3; }
   .date { background: linear-gradient(135deg, rgba(255,77,109,.3), rgba(255,140,66,.22)); border-color: rgba(255,120,120,.6); }
@@ -61,7 +61,7 @@
 
 <div class="s" id="job">
   <div class="tag" id="j-tag"></div>
-  <div class="ok">✔ Official PDF నుంచి</div>
+  <div class="ok" id="j-ok">✔ Official PDF నుంచి</div>
   <div class="cols">
     <div>
       <div class="org" id="j-org"></div>
@@ -83,7 +83,7 @@
   <div class="bell">🔔 రోజూ రాత్రి 11:11 కి కొత్త ఉద్యోగాలు • Subscribe</div>
 </div>
 
-<div class="foot" id="foot">✅ వివరాలు అధికారిక notification PDF ల నుంచి • Links description లో</div>
+<div class="foot" id="foot">✅ వివరాలు అధికారిక పేజీల నుంచి • Links description లో</div>
 
 <script>
   const $ = (id) => document.getElementById(id);
@@ -98,7 +98,7 @@
         const el = document.createElement('div'); el.className = 'li';
         el.innerHTML = '<b></b><span></span>';
         el.querySelector('b').textContent = j.short;
-        el.querySelector('span').textContent = `⏰ ${j.date}`;
+        el.querySelector('span').textContent = j.date;   // already carries its ⏰ or 📍
         $('i-list').appendChild(el);
       }
     }
@@ -107,7 +107,8 @@
       $('j-org').textContent = d.org; $('j-post').textContent = d.post; $('j-qual').textContent = d.qual;
       $('j-age').textContent = d.age || ''; $('j-agerow').classList.toggle('hide', !d.age);
       $('j-date').textContent = d.date; $('j-site').textContent = d.site;
-      $('j-left').textContent = d.days > 0 ? `ఇంకా ${d.days} రోజులు మాత్రమే` : '';
+      $('j-left').textContent = d.days === 1 ? 'రేపే చివరి రోజు!' : d.days > 1 ? `ఇంకా ${d.days} రోజులు మాత్రమే` : '';
+      $('j-ok').textContent = d.company ? '✔ Company careers పేజీ నుంచి' : '✔ Official PDF నుంచి';
       document.querySelector('#job .date .k').textContent = d.company ? '📍 ప్రదేశం' : '⏰ చివరి తేదీ';
       document.querySelector('#job .hero').style.display = d.company ? 'none' : '';
       $('j-left').classList.toggle('hide', !(d.days > 0));
